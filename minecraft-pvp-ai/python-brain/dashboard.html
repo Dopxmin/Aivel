@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI NEURAL TELEMETRY // GLASS CORE</title>
+    <style>
+        :root {
+            --bg: #030712;
+            --surface-glass: rgba(17, 24, 39, 0.45);
+            --surface-glass-active: rgba(30, 41, 59, 0.55);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-border-subtle: rgba(255, 255, 255, 0.04);
+            --specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+            --shadow-glass: 0 16px 36px -10px rgba(0, 0, 0, 0.6);
+            --blur: blur(24px) saturate(190%);
+            
+            --text-primary: #F8FAFC;
+            --text-secondary: #94A3B8;
+            --text-tertiary: #475569;
+            
+            --cyan: #38BDF8;
+            --cyan-glow: rgba(56, 189, 248, 0.15);
+            --emerald: #10B981;
+            --rose: #F43F5E;
+            --amber: #F59E0B;
+            --mono: "JetBrains Mono", "SF Mono", "Consolas", monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--mono);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            background-color: var(--bg);
+            background-image: 
+                radial-gradient(ellipse 60% 40% at 20% 10%, rgba(56, 189, 248, 0.05), transparent),
+                radial-gradient(ellipse 50% 50% at 80% 90%, rgba(244, 63, 94, 0.03), transparent);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px 24px;
+            font-size: 12px;
+            letter-spacing: -0.01em;
+        }
+
+        /* Glass Panel Primitives */
+        .glass {
+            background: var(--surface-glass);
+            backdrop-filter: var(--blur);
+            -webkit-backdrop-filter: var(--blur);
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--specular), var(--shadow-glass);
+            border-radius: 8px;
+        }
+
+        /* Top Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            margin-bottom: 16px;
+        }
+
+        .brand-cluster {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-title {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--text-primary);
+        }
+
+        .spec-pill {
+            font-size: 9px;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            background: rgba(56, 189, 248, 0.08);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            color: var(--cyan);
+            letter-spacing: 0.08em;
+        }
+
+        .telemetry-status {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            font-size: 10px;
+            color: var(--text-secondary);
+        }
+
+        .pulse-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .pip {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--rose);
+            transition: all 0.3s ease;
+        }
+
+        .pip.active {
+            background: var(--emerald);
+            box-shadow: 0 0 10px var(--emerald);
+        }
+
+        /* Main Grid */
+        .viewport-grid {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 16px;
+        }
+
+        .panel-padding {
+            padding: 16px 18px;
+        }
+
+        .panel-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--glass-border-subtle);
+        }
+
+        .heading-tag {
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+        }
+
+        .heading-metric {
+            font-size: 10px;
+            color: var(--cyan);
+            letter-spacing: 0.05em;
+        }
+
+        /* Canvas Elements */
+        #neuralCanvas {
+            width: 100%;
+            height: 440px;
+            background: rgba(3, 7, 18, 0.5);
+            border-radius: 6px;
+            border: 1px solid var(--glass-border-subtle);
+            display: block;
+        }
+
+        #chartCanvas {
+            width: 100%;
+            height: 110px;
+            background: rgba(3, 7, 18, 0.5);
+            border-radius: 6px;
+            border: 1px solid var(--glass-border-subtle);
+            margin-top: 10px;
+            display: block;
+        }
+
+        #radarCanvas {
+            width: 100%;
+            height: 170px;
+            background: rgba(3, 7, 18, 0.5);
+            border-radius: 6px;
+            border: 1px solid var(--glass-border-subtle);
+            display: block;
+        }
+
+        /* Side Stack */
+        .side-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* Cognitive Stream / AI Thoughts Console */
+        .thought-console {
+            height: 160px;
+            overflow-y: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            background: rgba(3, 7, 18, 0.5);
+            border: 1px solid var(--glass-border-subtle);
+            border-radius: 6px;
+            padding: 10px 12px;
+            gap: 6px;
+        }
+
+        .thought-line {
+            font-size: 10.5px;
+            line-height: 1.4;
+            color: var(--text-secondary);
+            display: flex;
+            gap: 8px;
+            opacity: 0.85;
+            transition: opacity 0.2s ease;
+        }
+
+        .thought-line:last-child {
+            color: var(--text-primary);
+            opacity: 1;
+        }
+
+        .thought-prefix {
+            color: var(--cyan);
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .thought-prefix.alert { color: var(--rose); }
+        .thought-prefix.action { color: var(--emerald); }
+        .thought-prefix.eval { color: var(--amber); }
+
+        .thought-body {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Vitality Gauges */
+        .vitality-unit {
+            margin-bottom: 8px;
+        }
+
+        .vitality-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+
+        .vitality-track {
+            height: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .vitality-fill {
+            height: 100%;
+            transition: width 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .fill-cyan { background: var(--cyan); box-shadow: 0 0 12px var(--cyan-glow); }
+        .fill-rose { background: var(--rose); box-shadow: 0 0 12px rgba(244, 63, 94, 0.3); }
+
+        /* Actuation Matrix */
+        .actuator-matrix {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+
+        .actuator-tile {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--glass-border-subtle);
+            border-radius: 4px;
+            padding: 8px 4px;
+            text-align: center;
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text-tertiary);
+            transition: all 0.06s ease;
+        }
+
+        .actuator-tile.active {
+            background: rgba(56, 189, 248, 0.12);
+            color: var(--cyan);
+            border-color: rgba(56, 189, 248, 0.4);
+        }
+
+        .actuator-tile.combat.active {
+            background: rgba(244, 63, 94, 0.15);
+            color: var(--rose);
+            border-color: rgba(244, 63, 94, 0.5);
+        }
+
+        /* Metrics Data Grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .metric-cell {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--glass-border-subtle);
+            border-radius: 4px;
+            padding: 8px 10px;
+        }
+
+        .cell-label {
+            font-size: 9px;
+            color: var(--text-tertiary);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .cell-value {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-top: 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <header class="glass">
+        <div class="brand-cluster">
+            <span class="brand-title">PvP Neural Telemetry</span>
+            <span class="spec-pill">RL / PPO Core</span>
+            <span class="spec-pill" style="color: var(--text-secondary); border-color: var(--glass-border);">v1.2</span>
+        </div>
+        <div class="telemetry-status">
+            <div class="pulse-indicator">
+                <div id="statusPip" class="pip"></div>
+                <span id="statusLabel">DISCONNECTED</span>
+            </div>
+            <div>RATE: <span style="color: var(--text-primary);">20 HZ</span></div>
+            <div>STEP: <span id="headerStep" style="color: var(--cyan);">0</span></div>
+        </div>
+    </header>
+
+    <div class="viewport-grid">
+        <!-- Main Network Visualization -->
+        <div class="glass panel-padding">
+            <div class="panel-heading">
+                <span class="heading-tag">Cognitive Experience Core // Adaptive Learning Spheres</span>
+                <span id="synapseThroughput" class="heading-metric">5 SKILL SPHERES // 24 SENSORS</span>
+            </div>
+
+            <canvas id="neuralCanvas" width="940" height="440"></canvas>
+
+            <div style="margin-top: 14px;">
+                <div class="panel-heading" style="margin-bottom: 6px;">
+                    <span class="heading-tag">Instantaneous Reward Signal</span>
+                    <span id="rewardReadout" class="heading-metric">+0.00</span>
+                </div>
+                <canvas id="chartCanvas" width="940" height="110"></canvas>
+            </div>
+        </div>
+
+        <!-- Side Telemetry Stack -->
+        <div class="side-stack">
+            <!-- Cognitive Intent / AI Thoughts -->
+            <div class="glass panel-padding">
+                <div class="panel-heading">
+                    <span class="heading-tag">Cognitive Intent Stream</span>
+                    <span class="heading-metric" style="color: var(--emerald);">LIVE</span>
+                </div>
+
+                <div id="thoughtBox" class="thought-console">
+                    <div class="thought-line"><span class="thought-prefix">[INIT]</span><span class="thought-body">Neural policy initialized. Standby for target acquisition.</span></div>
+                    <div class="thought-line"><span class="thought-prefix eval">[EVAL]</span><span class="thought-body">Observation vector normalized across 14 state dimensions.</span></div>
+                    <div class="thought-line"><span class="thought-prefix action">[POLICY]</span><span class="thought-body">Awaiting client tick handshake on port 5000.</span></div>
+                </div>
+            </div>
+
+            <!-- Polar Radar & Tracking -->
+            <div class="glass panel-padding">
+                <div class="panel-heading">
+                    <span class="heading-tag">Target Tracking Matrix</span>
+                    <span id="lockStatus" class="heading-metric" style="color: var(--text-secondary);">STANDBY</span>
+                </div>
+
+                <canvas id="radarCanvas" width="340" height="170"></canvas>
+
+                <div style="margin-top: 12px;">
+                    <div class="vitality-unit">
+                        <div class="vitality-labels">
+                            <span>AGENT HEALTH</span>
+                            <span id="playerHpText">20.0 / 20.0</span>
+                        </div>
+                        <div class="vitality-track"><div id="playerHpFill" class="vitality-fill fill-cyan" style="width: 100%;"></div></div>
+                    </div>
+
+                    <div class="vitality-unit">
+                        <div class="vitality-labels">
+                            <span>TARGET HEALTH</span>
+                            <span id="targetHpText">-- / --</span>
+                        </div>
+                        <div class="vitality-track"><div id="targetHpFill" class="vitality-fill fill-rose" style="width: 0%;"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Actuator Outputs -->
+            <div class="glass panel-padding">
+                <div class="panel-heading">
+                    <span class="heading-tag">Control Actuation</span>
+                    <span class="heading-metric">HARDWARE KEYMAP</span>
+                </div>
+
+                <div class="actuator-matrix">
+                    <div id="actW" class="actuator-tile">W</div>
+                    <div id="actS" class="actuator-tile">S</div>
+                    <div id="actA" class="actuator-tile">A</div>
+                    <div id="actD" class="actuator-tile">D</div>
+                    <div id="actJump" class="actuator-tile">JUMP</div>
+                    <div id="actSprint" class="actuator-tile">SPRINT</div>
+                    <div id="actAtk" class="actuator-tile combat">STRIKE</div>
+                    <div id="actUse" class="actuator-tile">USE</div>
+                </div>
+            </div>
+
+            <!-- Telemetry Values -->
+            <div class="glass panel-padding">
+                <div class="panel-heading">
+                    <span class="heading-tag">State Registers</span>
+                </div>
+                <div class="metrics-grid">
+                    <div class="metric-cell">
+                        <div class="cell-label">DISTANCE</div>
+                        <div id="valDist" class="cell-value">0.00m</div>
+                    </div>
+                    <div class="metric-cell">
+                        <div class="cell-label">TOTAL REWARD</div>
+                        <div id="valTotalReward" class="cell-value">0.00</div>
+                    </div>
+                    <div class="metric-cell">
+                        <div class="cell-label">COMBAT TICKS</div>
+                        <div id="valCombatTicks" class="cell-value">0</div>
+                    </div>
+                    <div class="metric-cell">
+                        <div class="cell-label">BEARING ERROR</div>
+                        <div id="valBearing" class="cell-value">0.0°</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const neuralCanvas = document.getElementById('neuralCanvas');
+        const nCtx = neuralCanvas.getContext('2d');
+        const radarCanvas = document.getElementById('radarCanvas');
+        const rCtx = radarCanvas.getContext('2d');
+        const chartCanvas = document.getElementById('chartCanvas');
+        const cCtx = chartCanvas.getContext('2d');
+
+        const inputDescriptions = [
+            "P_HEALTH", "P_HURT", "P_GROUND", "P_SPRINT", "HAS_TARGET",
+            "DISTANCE", "REL_DX", "REL_DY", "REL_DZ", "REL_YAW",
+            "REL_PITCH", "T_HEALTH", "T_HURT", "DIST_DELTA"
+        ];
+
+        const outputDescriptions = [
+            "MOVE_FWD", "MOVE_BACK", "STRAFE", "JUMP", "SPRINT", "STRIKE", "ROT_YAW", "ROT_PITCH"
+        ];
+
+        let rewardHistory = [];
+        let pulses = [];
+        let lastThoughtTick = 0;
+        let lastStateSignature = "";
+
+        async function pollState() {
+            try {
+                const res = await fetch('/api/state');
+                if (!res.ok) throw new Error();
+                const data = await res.json();
+                renderState(data);
+                
+                document.getElementById('statusPip').className = 'pip active';
+                document.getElementById('statusLabel').innerText = 'BRIDGE ACTIVE';
+                document.getElementById('statusLabel').style.color = '#10B981';
+            } catch (e) {
+                document.getElementById('statusPip').className = 'pip';
+                document.getElementById('statusLabel').innerText = 'STANDBY';
+                document.getElementById('statusLabel').style.color = '#475569';
+            }
+            setTimeout(pollState, 50);
+        }
+
+        function renderState(data) {
+            const inputs = data.inputs || new Array(14).fill(0);
+            const actions = data.actions || {};
+            const player = data.player || {};
+            const target = data.target || {};
+
+            // Header & Counter
+            document.getElementById('headerStep').innerText = data.steps || 0;
+
+            // Health Tracks
+            const pHp = player.health !== undefined ? player.health : 20.0;
+            const tHp = target.health !== undefined ? target.health : 0.0;
+            document.getElementById('playerHpText').innerText = pHp.toFixed(1) + ' / 20.0';
+            document.getElementById('playerHpFill').style.width = Math.max(0, Math.min(100, (pHp / 20.0) * 100)) + '%';
+
+            if (target.exists) {
+                document.getElementById('targetHpText').innerText = tHp.toFixed(1) + ' / 20.0';
+                document.getElementById('targetHpFill').style.width = Math.max(0, Math.min(100, (tHp / 20.0) * 100)) + '%';
+            } else {
+                document.getElementById('targetHpText').innerText = '-- / --';
+                document.getElementById('targetHpFill').style.width = '0%';
+            }
+
+            // Key Tiles
+            setTileActive('actW', actions.forward);
+            setTileActive('actS', actions.back);
+            setTileActive('actA', actions.left);
+            setTileActive('actD', actions.right);
+            setTileActive('actJump', actions.jump);
+            setTileActive('actSprint', actions.sprint);
+            setTileActive('actAtk', actions.attack);
+            setTileActive('actUse', actions.useItem);
+
+            // Telemetry Registers
+            const dist = target.distance !== undefined ? target.distance : 0.0;
+            document.getElementById('valDist').innerText = dist.toFixed(2) + 'm';
+            document.getElementById('valTotalReward').innerText = (data.total_reward || 0).toFixed(2);
+            document.getElementById('valCombatTicks').innerText = data.combat_ticks || 0;
+            document.getElementById('valBearing').innerText = (target.relativeYaw || 0).toFixed(1) + '°';
+
+            const curReward = (data.reward || 0);
+            const rewElem = document.getElementById('rewardReadout');
+            rewElem.innerText = (curReward >= 0 ? '+' : '') + curReward.toFixed(2);
+            rewElem.style.color = curReward >= 0 ? '#10B981' : '#F43F5E';
+
+            // Radar Status
+            const lockStatus = document.getElementById('lockStatus');
+            if (target.exists) {
+                if (dist <= 3.8) {
+                    lockStatus.innerText = 'STRIKE REACH [<=3.8m]';
+                    lockStatus.style.color = '#10B981';
+                } else {
+                    lockStatus.innerText = 'TARGET ACQUIRED';
+                    lockStatus.style.color = '#38BDF8';
+                }
+            } else {
+                lockStatus.innerText = 'SEARCHING FOR ENTITY';
+                lockStatus.style.color = '#475569';
+            }
+
+            // Synthesize Cognitive Thoughts
+            synthesizeThoughts(data, dist, pHp, tHp, actions);
+
+            // History
+            if (data.reward !== undefined) {
+                rewardHistory.push(data.reward);
+                if (rewardHistory.length > 90) rewardHistory.shift();
+            }
+
+            drawNeuralMatrix(inputs, actions);
+            drawPolarRadar(target);
+            drawRewardChart();
+        }
+
+        function setTileActive(id, active) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (active) el.classList.add('active');
+            else el.classList.remove('active');
+        }
+
+        // Cognitive Intention Synthesizer
+        function synthesizeThoughts(data, dist, pHp, tHp, actions) {
+            const now = Date.now();
+            if (now - lastThoughtTick < 400) return; // 2.5 thoughts per sec max
+
+            const target = data.target || {};
+            let prefix = "eval";
+            let prefixLabel = "[EVAL]";
+            let thoughtText = "";
+
+            if (!target.exists) {
+                prefix = "eval";
+                prefixLabel = "[SEARCH]";
+                thoughtText = "No hostile entity in perceptual sphere. Scanning 360 azimuth.";
+            } else if (dist > 6.0) {
+                prefix = "action";
+                prefixLabel = "[PURSUIT]";
+                thoughtText = `Entity identified at ${dist.toFixed(1)}m. Engaging forward sprint vector.`;
+            } else if (dist <= 3.8 && dist > 2.2) {
+                prefix = "action";
+                prefixLabel = "[COMBAT]";
+                thoughtText = `Reach envelope penetrated (${dist.toFixed(1)}m). Executing 10 CPS melee sequence.`;
+            } else if (dist <= 2.2) {
+                prefix = "eval";
+                prefixLabel = "[TACTICAL]";
+                thoughtText = `Close-quarters pressure. Controlling spacing to maximize hit registration.`;
+            }
+
+            if (actions.jump) {
+                prefix = "action";
+                prefixLabel = "[OBSTACLE]";
+                thoughtText = `Kinematic collision detected. Executing hurdle vault maneuver.`;
+            }
+
+            if (target.hurtTime > 0) {
+                prefix = "action";
+                prefixLabel = "[HIT CONFIRM]";
+                thoughtText = `Melee strike registered on target. Target hurt-time active.`;
+            }
+
+            if (thoughtText && thoughtText !== lastStateSignature) {
+                lastStateSignature = thoughtText;
+                lastThoughtTick = now;
+                appendThought(prefix, prefixLabel, thoughtText);
+            }
+        }
+
+        function appendThought(styleClass, prefixText, bodyText) {
+            const box = document.getElementById('thoughtBox');
+            const row = document.createElement('div');
+            row.className = 'thought-line';
+
+            const pfx = document.createElement('span');
+            pfx.className = 'thought-prefix ' + styleClass;
+            pfx.innerText = prefixText;
+
+            const bdy = document.createElement('span');
+            bdy.className = 'thought-body';
+            bdy.innerText = bodyText;
+
+            row.appendChild(pfx);
+            row.appendChild(bdy);
+            box.appendChild(row);
+
+            while (box.children.length > 5) {
+                box.removeChild(box.firstChild);
+            }
+        }
+
+        // 5 Dynamic Cognitive Experience Spheres (Learning Nodes)
+        const learningSpheres = [
+            {
+                id: "spacing",
+                name: "SPACING 2.9M",
+                sub: "Reach Control",
+                x: 405, y: 120,
+                baseR: 34,
+                currentR: 34,
+                color: "#38BDF8", // Cyan
+                glowRgb: "56, 189, 248",
+                exp: 25,
+                level: 1,
+                active: false,
+                orbitAngle: 0
+            },
+            {
+                id: "combo",
+                name: "COMBO MELEE",
+                sub: "10 CPS Timing",
+                x: 615, y: 120,
+                baseR: 34,
+                currentR: 34,
+                color: "#F43F5E", // Rose
+                glowRgb: "244, 63, 94",
+                exp: 20,
+                level: 1,
+                active: false,
+                orbitAngle: 1.2
+            },
+            {
+                id: "sprint_reset",
+                name: "W/S-TAP ENGINE",
+                sub: "Knockback Reset",
+                x: 510, y: 225,
+                baseR: 36,
+                currentR: 36,
+                color: "#10B981", // Emerald
+                glowRgb: "16, 185, 129",
+                exp: 30,
+                level: 1,
+                active: false,
+                orbitAngle: 2.4
+            },
+            {
+                id: "strafe",
+                name: "STRAFE EVASION",
+                sub: "Lateral Motion",
+                x: 405, y: 330,
+                baseR: 32,
+                currentR: 32,
+                color: "#A855F7", // Purple
+                glowRgb: "168, 85, 247",
+                exp: 15,
+                level: 1,
+                active: false,
+                orbitAngle: 3.6
+            },
+            {
+                id: "survival",
+                name: "SURVIVAL CORE",
+                sub: "Damage Reduction",
+                x: 615, y: 330,
+                baseR: 32,
+                currentR: 32,
+                color: "#F59E0B", // Amber
+                glowRgb: "245, 158, 11",
+                exp: 22,
+                level: 1,
+                active: false,
+                orbitAngle: 4.8
+            }
+        ];
+
+        let expParticles = [];
+        let animTick = 0;
+
+        function updateLearningExperience(inputs, actions) {
+            animTick += 0.03;
+            
+            // Check in-reach and spacing
+            const inReach = inputs[14] > 0.5;
+            const tDistNorm = inputs[6] || 1.0;
+            const dist = tDistNorm * 30.0;
+            const pHurt = inputs[1] > 0.1;
+            const tHurt = inputs[10] > 0.1;
+
+            // Spacing EXP (2.65m - 3.05m zone)
+            if (dist >= 2.65 && dist <= 3.05) {
+                learningSpheres[0].exp += 0.25;
+                learningSpheres[0].active = true;
+                if (Math.random() < 0.25) spawnExpParticle(learningSpheres[0]);
+            } else {
+                learningSpheres[0].active = false;
+            }
+
+            // Combo EXP
+            if (tHurt || actions.attack) {
+                learningSpheres[1].exp += tHurt ? 0.8 : 0.1;
+                learningSpheres[1].active = true;
+                if (tHurt) spawnExpParticle(learningSpheres[1]);
+            } else {
+                learningSpheres[1].active = false;
+            }
+
+            // Sprint Reset EXP
+            if (actions.back || (actions.forward && actions.sprint && tHurt)) {
+                learningSpheres[2].exp += 0.35;
+                learningSpheres[2].active = true;
+                if (Math.random() < 0.2) spawnExpParticle(learningSpheres[2]);
+            } else {
+                learningSpheres[2].active = false;
+            }
+
+            // Strafe EXP
+            if (actions.left || actions.right) {
+                learningSpheres[3].exp += 0.2;
+                learningSpheres[3].active = true;
+            } else {
+                learningSpheres[3].active = false;
+            }
+
+            // Survival EXP
+            if (!pHurt && inputs[0] > 0.7) {
+                learningSpheres[4].exp += 0.1;
+                learningSpheres[4].active = true;
+            } else {
+                learningSpheres[4].active = false;
+            }
+
+            // Calculate growth & levels
+            learningSpheres.forEach(s => {
+                s.orbitAngle += 0.035;
+                s.level = Math.floor(1 + Math.sqrt(s.exp / 35));
+                const targetR = Math.min(54, s.baseR + (s.level - 1) * 3.5);
+                s.currentR += (targetR - s.currentR) * 0.08;
+            });
+        }
+
+        function spawnExpParticle(targetSphere) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 60 + Math.random() * 40;
+            expParticles.push({
+                x: targetSphere.x + Math.cos(angle) * dist,
+                y: targetSphere.y + Math.sin(angle) * dist,
+                tx: targetSphere.x,
+                ty: targetSphere.y,
+                color: targetSphere.color,
+                life: 1.0,
+                speed: 0.06 + Math.random() * 0.04
+            });
+        }
+
+        function drawNeuralMatrix(inputs, actions) {
+            const w = neuralCanvas.width;
+            const h = neuralCanvas.height;
+            nCtx.clearRect(0, 0, w, h);
+
+            updateLearningExperience(inputs, actions);
+
+            // 1. Sensory Input Nodes (Left)
+            const inputNodes = [];
+            const inCount = 14;
+            const inStep = (h - 60) / (inCount - 1);
+            for (let i = 0; i < inCount; i++) {
+                inputNodes.push({
+                    x: 120,
+                    y: 30 + i * inStep,
+                    label: inputDescriptions[i] || `IN_${i}`,
+                    val: inputs[i] || 0
+                });
+            }
+
+            // 2. Actuator Output Nodes (Right)
+            const outputNodes = [];
+            const outCount = 8;
+            const outStep = (h - 90) / (outCount - 1);
+            const actionKeys = ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'attack', 'useItem'];
+            for (let i = 0; i < outCount; i++) {
+                outputNodes.push({
+                    x: 830,
+                    y: 45 + i * outStep,
+                    label: outputDescriptions[i] || `OUT_${i}`,
+                    active: !!actions[actionKeys[i]]
+                });
+            }
+
+            // 3. Synaptic Fluid Connections: Inputs -> Learning Spheres
+            inputNodes.forEach((inode, idx) => {
+                const targetSphere = learningSpheres[idx % learningSpheres.length];
+                nCtx.beginPath();
+                nCtx.moveTo(inode.x, inode.y);
+                nCtx.bezierCurveTo(
+                    (inode.x + targetSphere.x) / 2, inode.y,
+                    (inode.x + targetSphere.x) / 2, targetSphere.y,
+                    targetSphere.x, targetSphere.y
+                );
+                const intensity = Math.min(1.0, Math.abs(inode.val));
+                nCtx.strokeStyle = intensity > 0.3
+                    ? `rgba(${targetSphere.glowRgb}, ${0.1 + intensity * 0.25})`
+                    : 'rgba(255, 255, 255, 0.025)';
+                nCtx.lineWidth = intensity > 0.3 ? 1.5 : 1.0;
+                nCtx.stroke();
+            });
+
+            // 4. Synaptic Fluid Connections: Learning Spheres -> Outputs
+            learningSpheres.forEach(s => {
+                outputNodes.forEach(onode => {
+                    nCtx.beginPath();
+                    nCtx.moveTo(s.x, s.y);
+                    nCtx.bezierCurveTo(
+                        (s.x + onode.x) / 2, s.y,
+                        (s.x + onode.x) / 2, onode.y,
+                        onode.x, onode.y
+                    );
+                    nCtx.strokeStyle = onode.active
+                        ? `rgba(${s.glowRgb}, 0.3)`
+                        : 'rgba(255, 255, 255, 0.02)';
+                    nCtx.lineWidth = onode.active ? 1.5 : 0.8;
+                    nCtx.stroke();
+                });
+            });
+
+            // 5. Render Inter-Sphere Synaptic Core
+            for (let i = 0; i < learningSpheres.length; i++) {
+                for (let j = i + 1; j < learningSpheres.length; j++) {
+                    const s1 = learningSpheres[i];
+                    const s2 = learningSpheres[j];
+                    nCtx.beginPath();
+                    nCtx.moveTo(s1.x, s1.y);
+                    nCtx.lineTo(s2.x, s2.y);
+                    nCtx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+                    nCtx.lineWidth = 1;
+                    nCtx.stroke();
+                }
+            }
+
+            // 6. Experience Particles Absorption Animation
+            for (let i = expParticles.length - 1; i >= 0; i--) {
+                const p = expParticles[i];
+                p.x += (p.tx - p.x) * p.speed;
+                p.y += (p.ty - p.y) * p.speed;
+                p.life -= 0.035;
+
+                if (p.life <= 0 || Math.hypot(p.tx - p.x, p.ty - p.y) < 8) {
+                    expParticles.splice(i, 1);
+                    continue;
+                }
+
+                nCtx.beginPath();
+                nCtx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+                nCtx.fillStyle = p.color;
+                nCtx.shadowColor = p.color;
+                nCtx.shadowBlur = 8;
+                nCtx.fill();
+                nCtx.shadowBlur = 0;
+            }
+
+            // 7. Render 5 Cognitive Learning Spheres (Liquid Glass Spheres)
+            learningSpheres.forEach(s => {
+                const r = s.currentR;
+
+                // Pulsing Halo
+                if (s.active) {
+                    nCtx.beginPath();
+                    nCtx.arc(s.x, s.y, r + 9 + Math.sin(animTick * 6) * 3, 0, Math.PI * 2);
+                    nCtx.strokeStyle = `rgba(${s.glowRgb}, 0.35)`;
+                    nCtx.lineWidth = 1.2;
+                    nCtx.stroke();
+                }
+
+                // Glass Gradient Fill
+                const grad = nCtx.createRadialGradient(
+                    s.x - r * 0.3, s.y - r * 0.3, r * 0.1,
+                    s.x, s.y, r
+                );
+                grad.addColorStop(0, `rgba(${s.glowRgb}, ${s.active ? 0.45 : 0.22})`);
+                grad.addColorStop(0.65, `rgba(${s.glowRgb}, ${s.active ? 0.18 : 0.08})`);
+                grad.addColorStop(1, 'rgba(10, 15, 26, 0.7)');
+
+                nCtx.beginPath();
+                nCtx.arc(s.x, s.y, r, 0, Math.PI * 2);
+                nCtx.fillStyle = grad;
+                nCtx.fill();
+
+                // Specular Glass Border
+                nCtx.beginPath();
+                nCtx.arc(s.x, s.y, r, 0, Math.PI * 2);
+                nCtx.strokeStyle = s.active ? s.color : `rgba(${s.glowRgb}, 0.5)`;
+                nCtx.lineWidth = s.active ? 2.0 : 1.2;
+                nCtx.stroke();
+
+                // Orbiting Experience Satellites (Micro Orbs)
+                for (let k = 0; k < 2; k++) {
+                    const orbAngle = s.orbitAngle + k * Math.PI;
+                    const orbDist = r + 6;
+                    const ox = s.x + Math.cos(orbAngle) * orbDist;
+                    const oy = s.y + Math.sin(orbAngle) * orbDist;
+
+                    nCtx.beginPath();
+                    nCtx.arc(ox, oy, 2.0, 0, Math.PI * 2);
+                    nCtx.fillStyle = s.color;
+                    nCtx.shadowColor = s.color;
+                    nCtx.shadowBlur = 6;
+                    nCtx.fill();
+                    nCtx.shadowBlur = 0;
+                }
+
+                // Typography & Level Info Inside Sphere
+                nCtx.textAlign = 'center';
+                nCtx.textBaseline = 'middle';
+
+                // Skill Title
+                nCtx.font = 'bold 9.5px monospace';
+                nCtx.fillStyle = '#F8FAFC';
+                nCtx.fillText(s.name, s.x, s.y - 8);
+
+                // Level Badge & EXP
+                const progress = Math.min(99, Math.floor(((s.exp % 35) / 35) * 100));
+                nCtx.font = 'bold 9px monospace';
+                nCtx.fillStyle = s.color;
+                nCtx.fillText(`[LVL ${s.level}] :: ${progress}% EXP`, s.x, s.y + 6);
+
+                // Subtitle
+                nCtx.font = '7.5px monospace';
+                nCtx.fillStyle = '#94A3B8';
+                nCtx.fillText(s.sub, s.x, s.y + 17);
+            });
+
+            // 8. Render Input Sensor Nodes (Left)
+            inputNodes.forEach(node => {
+                const active = Math.abs(node.val) > 0.15;
+                nCtx.beginPath();
+                nCtx.arc(node.x, node.y, 4, 0, Math.PI * 2);
+                nCtx.fillStyle = active ? '#38BDF8' : 'rgba(255, 255, 255, 0.12)';
+                nCtx.fill();
+
+                nCtx.font = '9px monospace';
+                nCtx.textAlign = 'right';
+                nCtx.textBaseline = 'middle';
+                nCtx.fillStyle = active ? '#F8FAFC' : '#94A3B8';
+                nCtx.fillText(node.label, node.x - 10, node.y);
+
+                nCtx.fillStyle = '#475569';
+                const sign = node.val >= 0 ? '+' : '';
+                nCtx.fillText(sign + node.val.toFixed(2), node.x - 72, node.y);
+            });
+
+            // 9. Render Actuator Output Nodes (Right)
+            outputNodes.forEach(node => {
+                nCtx.beginPath();
+                nCtx.arc(node.x, node.y, 4, 0, Math.PI * 2);
+                nCtx.fillStyle = node.active ? '#10B981' : 'rgba(255, 255, 255, 0.12)';
+                nCtx.fill();
+
+                nCtx.font = '9px monospace';
+                nCtx.textAlign = 'left';
+                nCtx.textBaseline = 'middle';
+                nCtx.fillStyle = node.active ? '#10B981' : '#94A3B8';
+                nCtx.fillText(node.label, node.x + 10, node.y);
+            });
+        }
+
+        function drawPolarRadar(target) {
+            const w = radarCanvas.width;
+            const h = radarCanvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            rCtx.clearRect(0, 0, w, h);
+
+            // Clean Concentric Glass Rings
+            const rings = [32, 60, 80];
+            rings.forEach((r, idx) => {
+                rCtx.beginPath();
+                rCtx.arc(cx, cy, r, 0, Math.PI * 2);
+                rCtx.strokeStyle = idx === 0 ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255, 255, 255, 0.05)';
+                rCtx.lineWidth = 1;
+                rCtx.stroke();
+            });
+
+            // Reticle Axes
+            rCtx.beginPath();
+            rCtx.moveTo(cx - 85, cy);
+            rCtx.lineTo(cx + 85, cy);
+            rCtx.moveTo(cx, cy - 85);
+            rCtx.lineTo(cx, cy + 85);
+            rCtx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+            rCtx.stroke();
+
+            // Self Origin
+            rCtx.beginPath();
+            rCtx.arc(cx, cy, 3, 0, Math.PI * 2);
+            rCtx.fillStyle = '#38BDF8';
+            rCtx.fill();
+
+            // Target Vector
+            if (target && target.exists) {
+                const maxRange = 12.0;
+                const distClamped = Math.min(maxRange, target.distance || 0);
+                const scale = (distClamped / maxRange) * 78;
+
+                const rad = (target.relativeYaw || 0) * (Math.PI / 180) - (Math.PI / 2);
+                const tx = cx + Math.cos(rad) * scale;
+                const ty = cy + Math.sin(rad) * scale;
+
+                // Trace Line
+                rCtx.beginPath();
+                rCtx.moveTo(cx, cy);
+                rCtx.lineTo(tx, ty);
+                rCtx.strokeStyle = 'rgba(244, 63, 94, 0.2)';
+                rCtx.stroke();
+
+                // Target Pip
+                rCtx.beginPath();
+                rCtx.arc(tx, ty, target.distance <= 3.8 ? 4.5 : 3.5, 0, Math.PI * 2);
+                rCtx.fillStyle = target.distance <= 3.8 ? '#10B981' : '#F43F5E';
+                rCtx.fill();
+            }
+        }
+
+        function drawRewardChart() {
+            const w = chartCanvas.width;
+            const h = chartCanvas.height;
+            cCtx.clearRect(0, 0, w, h);
+
+            if (rewardHistory.length < 2) return;
+
+            // Baseline
+            const zeroY = h / 2;
+            cCtx.beginPath();
+            cCtx.moveTo(0, zeroY);
+            cCtx.lineTo(w, zeroY);
+            cCtx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+            cCtx.lineWidth = 1;
+            cCtx.stroke();
+
+            // Trajectory
+            cCtx.beginPath();
+            const stepX = w / (rewardHistory.length - 1);
+            rewardHistory.forEach((val, i) => {
+                const y = zeroY - (val * 12);
+                const clampedY = Math.max(6, Math.min(h - 6, y));
+                if (i === 0) cCtx.moveTo(0, clampedY);
+                else cCtx.lineTo(i * stepX, clampedY);
+            });
+            cCtx.strokeStyle = '#38BDF8';
+            cCtx.lineWidth = 1.5;
+            cCtx.stroke();
+        }
+
+        pollState();
+    </script>
+</body>
+</html>

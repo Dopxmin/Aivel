@@ -1,0 +1,16 @@
+[
+{
+  "modid": "pvpaimod",
+  "name": "PvP AI Mod",
+  "description": "Exposes 1.8.9 game state and simulated inputs to a Python Reinforcement Learning agent.",
+  "version": "${version}",
+  "mcversion": "${mcversion}",
+  "url": "",
+  "updateUrl": "",
+  "authorList": ["PvP AI Team"],
+  "credits": "",
+  "logoFile": "",
+  "screenshots": [],
+  "dependencies": []
+}
+]

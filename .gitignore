@@ -1,0 +1,38 @@
+# Virtual Environments
+venv/
+.venv/
+env/
+
+# Secrets & API Keys (CRITICAL)
+*key*.txt
+*.key
+.env
+.env.*
+gemini_key.txt
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# RL Training Checkpoints & Logs
+checkpoints/
+logs/
+
+# Gradle & Java build artifacts
+.gradle/
+build/
+bin/
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+forge-*.zip
+
+# IDEs & System files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
