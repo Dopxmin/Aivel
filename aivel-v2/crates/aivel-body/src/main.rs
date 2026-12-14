@@ -89,15 +89,9 @@ impl Config {
     }
 }
 
-#[derive(Clone, Component)]
+#[derive(Clone, Component, Default)]
 struct AgentState {
-    runtime: Arc<Mutex<AgentRuntime>>,
-}
-
-impl Default for AgentState {
-    fn default() -> Self {
-        panic!("AgentState must be initialized with AgentRuntime");
-    }
+    runtime: Arc<Mutex<Option<AgentRuntime>>>,
 }
 
 struct AgentRuntime {
@@ -400,7 +394,10 @@ async fn handle(bot: Client, event: Event, state: AgentState) -> Result<()> {
         Event::Tick => {
             let tick_start = Instant::now();
             let (action, should_stop) = {
-                let mut rt = state.runtime.lock().expect("runtime mutex poisoned");
+                let mut guard = state.runtime.lock().expect("runtime mutex poisoned");
+                let Some(rt) = guard.as_mut() else {
+                    return Ok(());
+                };
                 let obs = observe_bot(&bot, rt.prev_obs.as_ref());
                 let action = rt.step_with_obs(obs);
                 let elapsed_us = tick_start.elapsed().as_micros() as u64;
@@ -409,18 +406,23 @@ async fn handle(bot: Client, event: Event, state: AgentState) -> Result<()> {
             };
             apply_action(&bot, action);
             if should_stop {
-                info!("Configured --duration-secs reached; disconnecting cleanly");
-                let mut rt = state.runtime.lock().expect("runtime mutex poisoned");
-                if let Err(err) = rt.flush_all() {
-                    warn!(?err, "Failed to flush telemetry/weights on duration stop");
+                info!("Configured --duration-secs reached; exiting cleanly");
+                let mut guard = state.runtime.lock().expect("runtime mutex poisoned");
+                if let Some(rt) = guard.as_mut() {
+                    if let Err(err) = rt.flush_all() {
+                        warn!(?err, "Failed to flush telemetry/weights on duration stop");
+                    }
                 }
-                bot.disconnect();
+                bot.exit();
+                std::process::exit(0);
             }
         }
         Event::Disconnect(_) => {
-            let mut rt = state.runtime.lock().expect("runtime mutex poisoned");
-            if let Err(err) = rt.flush_all() {
-                warn!(?err, "Failed to save weights/telemetry on disconnect");
+            let mut guard = state.runtime.lock().expect("runtime mutex poisoned");
+            if let Some(rt) = guard.as_mut() {
+                if let Err(err) = rt.flush_all() {
+                    warn!(?err, "Failed to save weights/telemetry on disconnect");
+                }
             }
         }
         _ => {}
@@ -430,14 +432,14 @@ async fn handle(bot: Client, event: Event, state: AgentState) -> Result<()> {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    tracing_subscriber::fmt::init();
     let cfg = Config::from_args_and_env();
 
     if cfg.dry_run {
+        let _ = tracing_subscriber::fmt().try_init();
         return run_dry_run(&cfg);
     }
 
-    let runtime = Arc::new(Mutex::new(AgentRuntime::new(&cfg)?));
+    let runtime = Arc::new(Mutex::new(Some(AgentRuntime::new(&cfg)?)));
     let state = AgentState {
         runtime: Arc::clone(&runtime),
     };
@@ -455,8 +457,10 @@ async fn main() -> Result<()> {
         .start(account, cfg.server.as_str())
         .await;
 
-    let mut rt = runtime.lock().expect("runtime mutex poisoned");
-    rt.flush_all()?;
+    let mut guard = runtime.lock().expect("runtime mutex poisoned");
+    if let Some(rt) = guard.as_mut() {
+        rt.flush_all()?;
+    }
     info!(?exit, "Aivel body stopped");
     Ok(())
 }
