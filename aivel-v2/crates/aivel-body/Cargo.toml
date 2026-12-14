@@ -1,0 +1,13 @@
+[package]
+name = "aivel-body"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+aivel-core = { path = "../aivel-core" }
+aivel-brain = { path = "../aivel-brain" }
+anyhow = { workspace = true }
+azalea = "0.17.0"
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

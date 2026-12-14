@@ -1,0 +1,11 @@
+[package]
+name = "aivel-brain"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+aivel-core = { path = "../aivel-core" }
+anyhow = { workspace = true }
+rand = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

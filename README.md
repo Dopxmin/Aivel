@@ -1,4 +1,30 @@
-# Minecraft 1.8.9 PvP AI Framework
+# Aivel — Autonomous Minecraft AI Agent
+
+Aivel is an autonomous Minecraft AI agent built with a decoupled **Body / Brain / Core** architecture in Rust (`azalea` 1.21.11 + policy learning + JSONL telemetry).
+
+## Grounding & Architecture Docs (v2)
+- [Project Grounding](docs/GROUNDING.md) — Problem statement, Body/Brain/Core split, and sandbox constraints
+- [Master Roadmap](docs/ROADMAP.md) — Sequential Phases 0–3 with Pass/Fail Done Gates
+- [Agent Specification](docs/AGENT_SPEC.md) — Observation vector (`FEATURE_DIM = 12`), 10 discrete actions, and reward shaping
+
+## Quickstart (`aivel-v2/`)
+
+```bash
+cd aivel-v2
+
+# Run unit tests across core, brain, and body
+cargo test --workspace
+
+# Verify the full Observation -> Brain -> Reward -> Telemetry -> Weights loop offline
+cargo run -p aivel-body -- --dry-run --steps 20
+
+# Connect to a local offline test server (1.21.11, anti-cheat off)
+cargo run -p aivel-body -- --server 127.0.0.1:25565 --username Aivel
+```
+
+---
+
+# Minecraft 1.8.9 PvP AI Framework (v1 Archive — Days 1–3)
 
 A complete Reinforcement Learning setup for training an autonomous Minecraft 1.8.9 PvP agent from scratch (noob to master) using a Forge client mod and PPO (Proximal Policy Optimization).
 

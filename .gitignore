@@ -36,3 +36,7 @@ forge-*.zip
 *.iml
 .DS_Store
 Thumbs.db
+
+# Rust / Aivel v2 artifacts & local runtime data
+aivel-v2/target/
+aivel-v2/data/
