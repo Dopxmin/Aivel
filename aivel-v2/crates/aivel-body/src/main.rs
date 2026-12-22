@@ -22,6 +22,7 @@ struct Config {
     dry_run: bool,
     steps: u64,
     duration_secs: Option<u64>,
+    max_ticks: Option<u64>,
     server: String,
     username: String,
     weights_path: PathBuf,
@@ -34,6 +35,7 @@ impl Config {
             dry_run: false,
             steps: 25,
             duration_secs: None,
+            max_ticks: None,
             server: env::var("AIVEL_SERVER").unwrap_or_else(|_| "127.0.0.1:25565".to_string()),
             username: env::var("AIVEL_USERNAME").unwrap_or_else(|_| "Aivel".to_string()),
             weights_path: PathBuf::from(
@@ -59,6 +61,13 @@ impl Config {
                     if let Some(val) = args.next() {
                         if let Ok(parsed) = val.parse::<u64>() {
                             cfg.duration_secs = Some(parsed);
+                        }
+                    }
+                }
+                "--max-ticks" => {
+                    if let Some(val) = args.next() {
+                        if let Ok(parsed) = val.parse::<u64>() {
+                            cfg.max_ticks = Some(parsed);
                         }
                     }
                 }
@@ -110,6 +119,7 @@ struct AgentRuntime {
     over_budget_ticks: u64,
     started_at: Instant,
     duration_secs: Option<u64>,
+    max_ticks: Option<u64>,
 }
 
 impl AgentRuntime {
@@ -148,12 +158,18 @@ impl AgentRuntime {
             over_budget_ticks: 0,
             started_at: Instant::now(),
             duration_secs: cfg.duration_secs,
+            max_ticks: cfg.max_ticks,
         })
     }
 
     fn should_stop(&self) -> bool {
-        self.duration_secs
-            .is_some_and(|secs| self.started_at.elapsed().as_secs() >= secs)
+        let time_done = self
+            .duration_secs
+            .is_some_and(|secs| self.started_at.elapsed().as_secs() >= secs);
+        let ticks_done = self
+            .max_ticks
+            .is_some_and(|limit| self.step_count >= limit);
+        time_done || ticks_done
     }
 
     fn record_tick_latency(&mut self, elapsed_us: u64) {
@@ -207,10 +223,20 @@ impl AgentRuntime {
             }
         }
 
-        if self.step_count > 0 && self.step_count % 200 == 0 {
+        if self.step_count > 0 && self.step_count % 100 == 0 {
             let avg_tick_us = self.total_tick_us / self.step_count.max(1);
+            let (x, y, z, health, food) = self
+                .prev_obs
+                .as_ref()
+                .map(|o| (o.x, o.y, o.z, o.health, o.food))
+                .unwrap_or((0.0, 0.0, 0.0, 0.0, 0.0));
             info!(
                 step = self.step_count,
+                x,
+                y,
+                z,
+                health,
+                food,
                 avg_tick_us,
                 max_tick_us = self.max_tick_us,
                 over_budget_ticks = self.over_budget_ticks,
@@ -406,13 +432,24 @@ async fn handle(bot: Client, event: Event, state: AgentState) -> Result<()> {
             };
             apply_action(&bot, action);
             if should_stop {
-                info!("Configured --duration-secs reached; exiting cleanly");
                 let mut guard = state.runtime.lock().expect("runtime mutex poisoned");
                 if let Some(rt) = guard.as_mut() {
                     if let Err(err) = rt.flush_all() {
-                        warn!(?err, "Failed to flush telemetry/weights on duration stop");
+                        warn!(?err, "Failed to flush telemetry/weights on stop");
                     }
+                    let avg_tick_us = rt.total_tick_us / rt.step_count.max(1);
+                    info!(
+                        steps = rt.step_count,
+                        cumulative_reward = rt.cumulative_reward,
+                        avg_tick_us,
+                        max_tick_us = rt.max_tick_us,
+                        over_budget_ticks = rt.over_budget_ticks,
+                        log = %rt.logger.path().display(),
+                        weights = %rt.weights_path.display(),
+                        "Stop condition reached; flushed telemetry and exiting cleanly"
+                    );
                 }
+                bot.disconnect();
                 bot.exit();
                 std::process::exit(0);
             }
